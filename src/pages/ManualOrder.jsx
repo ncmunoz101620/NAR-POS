@@ -15,6 +15,12 @@ import Receipt from "@/components/admin/Receipt";
 import * as thermalPrinter from "@/lib/thermalPrinter";
 import { useToast } from "@/components/ui/use-toast";
 
+const KARE_KARE_EXCLUSIONS = [
+  "No laman", "No balat", "No tuwalya", "No string beans", "No banana blossom",
+  "No petchay", "No kangkong", "No cabbage", "No eggplant",
+];
+const isKareKare = (product) => /kare[\s-]*kare/i.test(product?.name || "");
+
 export default function ManualOrder() {
   const { toast } = useToast();
   const session = useOutletContext();
@@ -28,6 +34,7 @@ export default function ManualOrder() {
   const [picked, setPicked] = useState(null);
   const [variant, setVariant] = useState(null);
   const [qty, setQty] = useState(1);
+  const [exclusions, setExclusions] = useState([]);
   const [lines, setLines] = useState([]);
   const [form, setForm] = useState({
     customer_name: "", customer_phone: "", order_type: "Dine-In", table_number: "",
@@ -84,16 +91,18 @@ export default function ManualOrder() {
   const vat = Math.round(vatableAmount * ((settings?.tax_rate || 0) / 100) * 100) / 100;
   const total = vatableAmount + vat + deliveryFee;
 
-  const pick = (p) => { setPicked(p); setVariant((p.variants || []).find((v) => v.is_available) || null); setQty(1); };
+  const pick = (p) => { setPicked(p); setVariant((p.variants || []).find((v) => v.is_available) || null); setQty(1); setExclusions([]); };
 
   const addLine = () => {
     if (!picked || !variant?.is_available) return;
+    const notes = isKareKare(picked) ? KARE_KARE_EXCLUSIONS.filter((option) => exclusions.includes(option)).join(", ") : "";
     setLines((ls) => {
-      const found = ls.find((l) => l.product_id === picked.id && l.variant_name === variant.name);
+      const found = ls.find((l) => l.product_id === picked.id && l.variant_name === variant.name && l.notes === notes);
       if (found) return ls.map((l) => (l === found ? { ...l, quantity: l.quantity + qty } : l));
-      return [...ls, { product_id: picked.id, product_name: picked.name, variant_name: variant.name, unit_price: variant.price, quantity: qty, modifiers: [], notes: "" }];
+      return [...ls, { product_id: picked.id, product_name: picked.name, variant_name: variant.name, unit_price: variant.price, quantity: qty, modifiers: [], notes }];
     });
     setQty(1);
+    setExclusions([]);
     toast({ title: `${picked.name} (${variant.name}) added to cart` });
   };
 
@@ -221,7 +230,7 @@ export default function ManualOrder() {
             {[{ id: "all", name: "All" }, ...categoriesWithProducts].map((c) => (
               <button
                 key={c.id}
-                onClick={() => { setCat(c.id); setPicked(null); setVariant(null); }}
+                onClick={() => { setCat(c.id); setPicked(null); setVariant(null); setExclusions([]); }}
                 className={`px-4 py-2 rounded-full text-sm font-semibold border transition-colors ${
                   cat === c.id ? "bg-[#581E12] text-white border-[#581E12]" : "bg-white text-[#581E12] border-[#F0DFD0] hover:border-[#EE8720]"
                 }`}
@@ -266,6 +275,15 @@ export default function ManualOrder() {
                   </button>
                 ))}
               </div>
+              {isKareKare(picked) && <div className="mt-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#7a4b3a]/70">Remove from Kare Kare (optional)</p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {KARE_KARE_EXCLUSIONS.map((option) => <label key={option} className="flex items-center gap-2 rounded-lg border border-[#F0DFD0] px-3 py-2 text-sm font-semibold text-[#581E12] cursor-pointer">
+                    <Checkbox checked={exclusions.includes(option)} onCheckedChange={(checked) => setExclusions((current) => checked ? [...current, option] : current.filter((value) => value !== option))} />
+                    {option}
+                  </label>)}
+                </div>
+              </div>}
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-3 rounded-full border border-[#F0DFD0] p-1.5">
                   <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-10 h-10 rounded-full grid place-items-center hover:bg-[#F8CFB1]/40"><Minus className="w-4 h-4" /></button>
@@ -287,6 +305,7 @@ export default function ManualOrder() {
                 <div className="flex-1">
                   <p className="font-semibold text-[#581E12]">{l.product_name}</p>
                   <p className="text-xs text-[#7a4b3a]">{l.variant_name} · {peso(l.unit_price, settings?.currency_symbol)}</p>
+                  {l.notes && <p className="text-xs font-semibold text-[#a8570c]">{l.notes}</p>}
                 </div>
                 <button onClick={() => changeQty(idx, -1)} className="w-7 h-7 rounded-full border border-[#F0DFD0] grid place-items-center"><Minus className="w-3 h-3" /></button>
                 <span className="w-5 text-center font-bold">{l.quantity}</span>
