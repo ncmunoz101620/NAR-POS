@@ -19,7 +19,16 @@ const KARE_KARE_EXCLUSIONS = [
   "No laman", "No balat", "No tuwalya", "No string beans", "No banana blossom",
   "No petchay", "No kangkong", "No cabbage", "No eggplant",
 ];
-const isKareKare = (product) => /kare[\s-]*kare/i.test(product?.name || "");
+const PANCIT_MALABON_EXCLUSIONS = ["NO SHRIMP", "NO MSG"];
+const preparationChoices = (product) => {
+  if (/kare[\s-]*kare/i.test(product?.name || "")) {
+    return { title: "Remove from Kare Kare (optional)", options: KARE_KARE_EXCLUSIONS };
+  }
+  if (/pancit[\s-]*malabon/i.test(product?.name || "")) {
+    return { title: "Pancit Malabon options (optional)", options: PANCIT_MALABON_EXCLUSIONS };
+  }
+  return null;
+};
 
 export default function ManualOrder() {
   const { toast } = useToast();
@@ -90,12 +99,13 @@ export default function ManualOrder() {
   const vatableAmount = Math.max(0, subtotal - discountAmount);
   const vat = Math.round(vatableAmount * ((settings?.tax_rate || 0) / 100) * 100) / 100;
   const total = vatableAmount + vat + deliveryFee;
+  const pickedChoices = preparationChoices(picked);
 
   const pick = (p) => { setPicked(p); setVariant((p.variants || []).find((v) => v.is_available) || null); setQty(1); setExclusions([]); };
 
   const addLine = () => {
     if (!picked || !variant?.is_available) return;
-    const notes = isKareKare(picked) ? KARE_KARE_EXCLUSIONS.filter((option) => exclusions.includes(option)).join(", ") : "";
+    const notes = pickedChoices ? pickedChoices.options.filter((option) => exclusions.includes(option)).join(", ") : "";
     setLines((ls) => {
       const found = ls.find((l) => l.product_id === picked.id && l.variant_name === variant.name && l.notes === notes);
       if (found) return ls.map((l) => (l === found ? { ...l, quantity: l.quantity + qty } : l));
@@ -275,10 +285,10 @@ export default function ManualOrder() {
                   </button>
                 ))}
               </div>
-              {isKareKare(picked) && <div className="mt-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7a4b3a]/70">Remove from Kare Kare (optional)</p>
+              {pickedChoices && <div className="mt-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#7a4b3a]/70">{pickedChoices.title}</p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {KARE_KARE_EXCLUSIONS.map((option) => <label key={option} className="flex items-center gap-2 rounded-lg border border-[#F0DFD0] px-3 py-2 text-sm font-semibold text-[#581E12] cursor-pointer">
+                  {pickedChoices.options.map((option) => <label key={option} className="flex items-center gap-2 rounded-lg border border-[#F0DFD0] px-3 py-2 text-sm font-semibold text-[#581E12] cursor-pointer">
                     <Checkbox checked={exclusions.includes(option)} onCheckedChange={(checked) => setExclusions((current) => checked ? [...current, option] : current.filter((value) => value !== option))} />
                     {option}
                   </label>)}
