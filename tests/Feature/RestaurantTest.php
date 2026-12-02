@@ -51,6 +51,33 @@ class RestaurantTest extends TestCase
         return array_replace(['branch' => 'NAR Armal', 'customer_name' => 'Customer', 'customer_phone' => '09170000000', 'order_type' => 'Pick-up', 'payment_method' => 'Cash', 'items' => [['product_id' => $p->id, 'variant_name' => 'Regular', 'quantity' => 2, 'unit_price' => 1, 'subtotal' => 1, 'modifiers' => []]], 'total' => 1, 'subtotal' => 1], $override);
     }
 
+    public function test_kitchen_receives_kare_kare_and_pancit_preparation_options(): void
+    {
+        $this->actingAs($this->staff());
+        $product = Product::firstOrFail();
+        $cases = [
+            ['Legendary Kare-Kare', 'No balat, No kangkong'],
+            ['Pancit Malabon', 'NO SHRIMP, NO MSG'],
+        ];
+        $ids = [];
+        foreach ($cases as [$name, $notes]) {
+            $product->update(['name' => $name]);
+            $ids[] = $this->postJson('/api/orders', $this->order([
+                'source' => 'Manual',
+                'items' => [[
+                    'product_id' => $product->id, 'variant_name' => 'Regular',
+                    'quantity' => 1, 'notes' => $notes,
+                ]],
+            ]))->assertOk()->json('id');
+        }
+
+        $kitchen = collect($this->getJson('/api/kitchen')->assertOk()->assertJsonCount(2)->json())->keyBy('id');
+        foreach ($cases as $index => [$name, $notes]) {
+            $this->assertSame($name, $kitchen[$ids[$index]]['items'][0]['product_name']);
+            $this->assertSame($notes, $kitchen[$ids[$index]]['items'][0]['notes']);
+        }
+    }
+
     public function test_branch_rename_migrates_existing_records_without_changing_balances(): void
     {
         $branchStaff = $this->staff('ADMIN', 'NAR Armal');

@@ -50,7 +50,7 @@ export default function KitchenOrderCard({ order, onAdvance, canEdit, nextLabel,
                   {it.variant_name ? ` · ${it.variant_name}` : ""}
                 </p>
                 {it.modifiers?.length ? <p className="text-xs text-[#7a4b3a]">{it.modifiers.join(", ")}</p> : null}
-                {it.notes ? <p className="text-xs italic text-[#a8570c]">“{it.notes}”</p> : null}
+                {it.notes ? <p className="mt-1.5 rounded-lg border border-[#EE8720]/30 bg-[#FFF1DE] px-2.5 py-2 text-xs font-bold text-[#7b2c14] break-words">Preparation: {it.notes}</p> : null}
               </div>
             </div>
           </div>
