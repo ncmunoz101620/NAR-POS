@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { api } from "@/api/client";
 
 import { peso, ORDER_STATUSES } from "@/lib/brand";
+import { BRANCHES } from "@/lib/inventory";
 
 const ORDER_TYPES = ["Delivery", "Pick-up", "Walk-in"];
 const PAYMENT_STATUS = ["Unpaid", "Paid", "Refunded"];
@@ -16,6 +17,7 @@ export default function OrderEditDialog({ order, settings, session, onClose, onC
   const { toast } = useToast();
   const [form, setForm] = useState({
     customer_name: order.customer_name || "",
+    branch: order.branch || "",
     customer_phone: order.customer_phone || "",
     customer_email: order.customer_email || "",
     order_type: order.order_type || "Delivery",
@@ -60,6 +62,7 @@ export default function OrderEditDialog({ order, settings, session, onClose, onC
     try {
       const payload = {
         customer_name: form.customer_name,
+        branch: form.branch,
         customer_phone: form.customer_phone,
         customer_email: form.customer_email,
         order_type: form.order_type,
@@ -103,6 +106,13 @@ export default function OrderEditDialog({ order, settings, session, onClose, onC
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Customer name *</Label><Input value={form.customer_name} onChange={(e) => set("customer_name", e.target.value)} className="mt-1" /></div>
+            <div>
+              <Label>Branch *</Label>
+              <Select value={form.branch} onValueChange={(v) => set("branch", v)} disabled={Boolean(session?.appUser?.branch && session.appUser.branch !== "All")}>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Select branch" /></SelectTrigger>
+                <SelectContent>{BRANCHES.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
             <div><Label>Mobile</Label><Input value={form.customer_phone} onChange={(e) => set("customer_phone", e.target.value)} className="mt-1" /></div>
             <div><Label>Email</Label><Input value={form.customer_email} onChange={(e) => set("customer_email", e.target.value)} className="mt-1" /></div>
             <div>

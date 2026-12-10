@@ -111,6 +111,7 @@ export default function OrderDetailDialog({ order, settings, session, openPrint,
           <div className="space-y-1.5 text-sm text-[#7a4b3a]">
             <p className="font-bold text-[#581E12] mb-2">Customer</p>
             <p>{current.customer_name} · {current.customer_phone}</p>
+            <p>Branch: <span className="font-semibold text-[#581E12]">{current.branch}</span></p>
             {current.customer_email && <p>{current.customer_email}</p>}
             <p>{current.order_type}{current.table_number ? ` · Table ${current.table_number}` : ""}</p>
             {current.address && <p>{current.address}, {current.barangay}, {current.city}, {current.province}</p>}

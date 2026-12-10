@@ -245,8 +245,10 @@ class OrderService
             if ($status === 'Cancelled' && $order->status !== 'Cancelled' && empty($data['reason'])) {
                 $this->fail('reason', 'Cancellation reason is required.');
             }
-            if (isset($data['branch']) && $data['branch'] !== $order->branch) {
-                $this->fail('branch', 'Order branch cannot be changed.');
+            $newBranch = $data['branch'] ?? $order->branch;
+            $branchChanged = $newBranch !== $order->branch;
+            if ($branchChanged) {
+                Access::branch($newBranch);
             }
             if (isset($data['items'])) {
                 $this->fail('items', 'Existing order lines cannot be replaced.');
@@ -266,6 +268,18 @@ class OrderService
                     $order->discount_reason = $data['discount_reason'] ?? 'Staff order adjustment';
                 }
                 $order->fill($this->totals($order->items->toArray(), $order->toArray(), true));
+            }
+            if ($branchChanged) {
+                // Reverse the original branch's consumption before posting it to the
+                // corrected branch. Both journal entries and balances roll back together.
+                $wasDeducted = (bool) $order->inventory_deducted;
+                if ($wasDeducted) {
+                    $this->inventory->restoreStock($order);
+                }
+                $order->branch = $newBranch;
+                if ($wasDeducted && ! in_array($status, ['Cancelled', 'Refunded'], true)) {
+                    $this->inventory->deductStock($order);
+                }
             }
             if ($status !== $order->status) {
                 if ($status === 'Completed') {

@@ -554,6 +554,40 @@ class RestaurantTest extends TestCase
         $this->assertEquals(2, InventoryTransaction::where('type', 'Return')->count());
     }
 
+    public function test_correcting_order_branch_moves_consumption_between_branch_ledgers(): void
+    {
+        $this->actingAs($this->staff());
+        $ingredient = Ingredient::firstOrFail();
+        $id = $this->postJson('/api/orders', $this->order(['source' => 'Manual']))->assertOk()->json('id');
+        $this->patchJson('/api/orders/'.$id, ['branch' => 'NAR Greenwoods'])->assertOk()->assertJsonPath('branch', 'NAR Greenwoods');
+        $this->assertSame(0, InventoryTransaction::where('order_id', $id)->count());
+
+        $this->patchJson('/api/orders/'.$id, ['status' => 'Completed'])->assertOk();
+        $this->assertEquals(-0.5, app(InventoryService::class)->calculateAvailableStock($ingredient->id, 'Production', 'NAR Greenwoods'));
+        $this->patchJson('/api/orders/'.$id, ['branch' => 'NAR Armal'])->assertOk()->assertJsonPath('inventory_deducted', true);
+        $this->assertEquals(0, app(InventoryService::class)->calculateAvailableStock($ingredient->id, 'Production', 'NAR Greenwoods'));
+        $this->assertEquals(19.5, app(InventoryService::class)->calculateAvailableStock($ingredient->id, 'Production', 'NAR Armal'));
+        $this->assertSame(2, InventoryTransaction::where('order_id', $id)->where('type', 'Sales Consumption')->count());
+        $this->assertSame(1, InventoryTransaction::where('order_id', $id)->where('type', 'Return')->whereNotNull('reversal_of')->count());
+        $this->patchJson('/api/orders/'.$id, ['status' => 'Cancelled', 'reason' => 'Customer cancellation'])->assertOk();
+        $this->assertEquals(20, app(InventoryService::class)->calculateAvailableStock($ingredient->id, 'Production', 'NAR Armal'));
+        $this->assertEquals(0, app(InventoryService::class)->calculateAvailableStock($ingredient->id, 'Production', 'NAR Greenwoods'));
+    }
+
+    public function test_branch_correction_requires_access_to_both_branches_and_rolls_back_if_stock_is_short(): void
+    {
+        $this->actingAs($this->staff());
+        $id = $this->postJson('/api/orders', $this->order())->assertOk()->json('id');
+        $this->patchJson('/api/orders/'.$id, ['status' => 'Completed'])->assertOk();
+        $this->patchJson('/api/orders/'.$id, ['branch' => 'NAR Greenwoods'])->assertUnprocessable();
+        $this->assertDatabaseHas('orders', ['id' => $id, 'branch' => 'NAR Armal', 'inventory_deducted' => true]);
+        $this->assertSame(1, InventoryTransaction::where('order_id', $id)->count());
+
+        $this->actingAs($this->staff('ADMIN', 'NAR Armal'));
+        $this->patchJson('/api/orders/'.$id, ['branch' => 'NAR Greenwoods'])->assertForbidden();
+        $this->assertDatabaseHas('orders', ['id' => $id, 'branch' => 'NAR Armal']);
+    }
+
     public function test_insufficient_stock_rolls_back_order_status_and_history(): void
     {
         $this->actingAs($this->staff());
